@@ -126,13 +126,13 @@
           </div>
 
           <div class="question-block">
-            <label class="field-label" for="reading-question">3. Intención o pregunta (opcional)</label>
+            <label class="field-label" for="reading-question">3. Tu pregunta o intención (opcional)</label>
             <input
               type="text"
               id="reading-question"
               class="text-input"
               maxlength="160"
-              placeholder="Ej. ¿Qué actitud me conviene tomar frente a este cambio?"
+              placeholder="Ej. ¿Me conviene cambiar de trabajo? ¿Cómo cuidar este vínculo?"
               autocomplete="off"
             />
             <div class="question-chips" aria-label="Sugerencias de preguntas">
@@ -149,6 +149,7 @@
                 ¿Qué merece cuidado?
               </button>
             </div>
+            <div class="question-feedback is-hidden" id="question-feedback" aria-live="polite"></div>
           </div>
         </section>
 

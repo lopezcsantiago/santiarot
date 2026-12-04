@@ -1,4 +1,5 @@
 import { ARCANOS_MAP } from '../data/arcanos.js';
+import { generarOrientacionPregunta } from './questionAnalyzer.js';
 
 export const TIRADAS = [
   {
@@ -268,11 +269,29 @@ export function generarLectura({
     destinatario
   );
 
+  const orientacionPregunta = preguntaLimpia
+    ? generarOrientacionPregunta({
+        pregunta: preguntaLimpia,
+        tirada,
+        arcanos,
+        mode: cleanMode,
+        destinatario
+      })
+    : null;
+
   // Texto plano listo para copiar y compartir
   const lineasTexto = [
     `✦ ${titulo.toUpperCase()}`,
     `Tirada: ${tirada.nombre}`,
     ...(preguntaLimpia ? [`Intención / Pregunta: "${preguntaLimpia}"`] : []),
+    ...(orientacionPregunta
+      ? [
+          '',
+          `${orientacionPregunta.titulo} (${orientacionPregunta.senalSimbolica}):`,
+          ...orientacionPregunta.parrafos,
+          `En la práctica: ${orientacionPregunta.pasoConcreto}`
+        ]
+      : []),
     '',
     ...cartasInterpretadas.map(
       (item) =>
@@ -294,6 +313,7 @@ export function generarLectura({
       titulo,
       subtitulo: tirada.nombre
     },
+    orientacionPregunta,
     cartasInterpretadas,
     sintesis: {
       climaConjunto,

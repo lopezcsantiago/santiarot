@@ -1,5 +1,6 @@
 import { ARCANOS, ARCANOS_MAP } from '../data/arcanos.js';
 import { TIRADAS, TIRADAS_MAP, generarLectura } from './interpreter.js';
+import { analizarPregunta } from './questionAnalyzer.js';
 import {
   cargarBitacora,
   guardarEntradaBitacora,
@@ -336,7 +337,41 @@ function renderPicker() {
     .join('');
 }
 
+function renderQuestionFeedback() {
+  if (!el.questionFeedback) return;
+  const q = state.question.trim();
+  if (!q) {
+    el.questionFeedback.classList.add('is-hidden');
+    el.questionFeedback.innerHTML = '';
+    return;
+  }
+
+  const analisis = analizarPregunta(q);
+  const tags = [analisis.ambito.etiqueta];
+  if (
+    analisis.ambitoSecundario &&
+    analisis.ambitoSecundario.id !== analisis.ambito.id &&
+    !(analisis.ambitoSecundario.id === 'decision' && analisis.intencion.id === 'eleccion')
+  ) {
+    tags.push(analisis.ambitoSecundario.etiqueta);
+  }
+  tags.push(analisis.intencion.etiqueta);
+
+  const hint = isReadingReady()
+    ? 'Orientación actualizada abajo en tu lectura.'
+    : 'Elige o saca tus cartas abajo para ver la orientación sobre esta pregunta.';
+
+  el.questionFeedback.classList.remove('is-hidden');
+  el.questionFeedback.innerHTML = `
+    <span>Enfoque:</span>
+    ${tags.map((t) => `<span class="question-feedback-tag">${escapeHtml(t)}</span>`).join('')}
+    <span class="question-feedback-hint">${escapeHtml(hint)}</span>
+  `;
+}
+
 function renderInterpretation() {
+  renderQuestionFeedback();
+
   if (!isReadingReady()) {
     el.interpretationPanel.classList.add('is-hidden');
     el.interpretationPanel.innerHTML = '';
@@ -357,6 +392,38 @@ function renderInterpretation() {
     lectura.mode === 'yo'
       ? `Autolectura · ${lectura.tirada.nombre}`
       : `Lectura para otra persona · ${lectura.tirada.nombre}`;
+
+  const orientacionHtml = lectura.orientacionPregunta
+    ? `
+      <div class="question-guidance-card" id="question-guidance-card">
+        <div class="guidance-head">
+          <div>
+            <h3 class="guidance-title">${escapeHtml(lectura.orientacionPregunta.titulo)}</h3>
+            <div class="guidance-tags">
+              ${lectura.orientacionPregunta.etiquetas
+                .map((tag) => `<span class="guidance-tag">${escapeHtml(tag)}</span>`)
+                .join('')}
+            </div>
+          </div>
+          <span class="guidance-verdict">${escapeHtml(lectura.orientacionPregunta.senalSimbolica)}</span>
+        </div>
+
+        ${lectura.orientacionPregunta.parrafos
+          .map((p) => `<p class="reading-body">${escapeHtml(p)}</p>`)
+          .join('')}
+
+        <div class="guidance-step">
+          <strong>En la práctica:</strong> ${escapeHtml(lectura.orientacionPregunta.pasoConcreto)}
+        </div>
+
+        ${
+          lectura.orientacionPregunta.notaCuidado
+            ? `<div class="calm-note" style="margin-top:0.85rem; margin-bottom:0;">${escapeHtml(lectura.orientacionPregunta.notaCuidado)}</div>`
+            : ''
+        }
+      </div>
+    `
+    : '';
 
   const cardsHtml = lectura.cartasInterpretadas
     .map((item) => {
@@ -415,6 +482,8 @@ function renderInterpretation() {
         </button>
       </div>
     </div>
+
+    ${orientacionHtml}
 
     <div class="cards-interpretation-list">
       ${cardsHtml}
@@ -478,6 +547,9 @@ function renderInterpretation() {
       mode: lectura.mode,
       destinatario: lectura.destinatario,
       pregunta: lectura.pregunta,
+      orientacionResumen: lectura.orientacionPregunta
+        ? lectura.orientacionPregunta.resumenCorto
+        : '',
       cartas: lectura.cartasInterpretadas.map((item) => ({
         id: item.arcano.id,
         romano: item.arcano.romano,
@@ -663,6 +735,12 @@ function renderBitacora() {
           <p class="reading-body" style="margin-bottom:0;"><strong>Síntesis:</strong> ${escapeHtml(entry.resumenBreve)}</p>
 
           ${
+            entry.orientacionResumen
+              ? `<p class="bitacora-orientation"><strong>Orientación sobre la pregunta:</strong> ${escapeHtml(entry.orientacionResumen)}</p>`
+              : ''
+          }
+
+          ${
             entry.notaPersonal
               ? `<div class="bitacora-note"><strong>Notas / Poema:</strong><div class="bitacora-note-body">${escapeHtml(entry.notaPersonal)}</div></div>`
               : ''
@@ -721,6 +799,15 @@ function bindEvents() {
   el.readingQuestion.addEventListener('input', (e) => {
     state.question = e.target.value;
     renderInterpretation();
+  });
+
+  el.readingQuestion.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const target = isReadingReady()
+      ? document.getElementById('question-guidance-card') || el.interpretationPanel
+      : document.getElementById('reading-cloth');
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 
   document.querySelectorAll('.chip-btn').forEach((chip) => {
@@ -971,6 +1058,7 @@ function init() {
   el.recipientWrap = document.getElementById('recipient-wrap');
   el.recipientName = document.getElementById('recipient-name');
   el.readingQuestion = document.getElementById('reading-question');
+  el.questionFeedback = document.getElementById('question-feedback');
   el.spreadOptions = document.getElementById('spread-options');
 
   el.tableInstruction = document.getElementById('table-instruction');
